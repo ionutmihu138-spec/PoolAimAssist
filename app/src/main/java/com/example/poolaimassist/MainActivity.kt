@@ -1,3 +1,4 @@
+
 package com.example.poolaimassist
 
 import android.Manifest
@@ -11,6 +12,7 @@ import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -22,25 +24,34 @@ class MainActivity : AppCompatActivity() {
     private val projectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == RESULT_OK && result.data != null) {
-            val intent = Intent(this, OverlayService::class.java).apply {
-                putExtra(OverlayService.EXTRA_RESULT_CODE, result.resultCode)
-                putExtra(OverlayService.EXTRA_RESULT_DATA, result.data)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent)
+        try {
+            if (result.resultCode == RESULT_OK && result.data != null) {
+                val serviceIntent = Intent(this, OverlayService::class.java).apply {
+                    putExtra(OverlayService.EXTRA_RESULT_CODE, result.resultCode)
+                    putExtra(OverlayService.EXTRA_RESULT_DATA, result.data)
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent)
+                } else {
+                    startService(serviceIntent)
+                }
+
+                statusText.text = "Permission received. Starting service..."
+                Toast.makeText(this, "Permission received", Toast.LENGTH_LONG).show()
+
             } else {
-                startService(intent)
+                statusText.text = "Screen capture permission denied."
             }
-            statusText.text = "Running. Open your pool game now — a control bar will float over it."
-        } else {
-            statusText.text = "Screen-capture permission was not granted."
+        } catch (e: Exception) {
+            statusText.text = "ERROR: ${e.javaClass.simpleName}: ${e.message}"
+            Toast.makeText(this, statusText.text, Toast.LENGTH_LONG).show()
         }
     }
 
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* no-op either way */ }
+    ) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,36 +63,39 @@ class MainActivity : AppCompatActivity() {
 
         statusText = TextView(this).apply {
             textSize = 16f
-            text = "1) Grant \"draw over other apps\"\n2) Tap Start and allow screen capture\n3) Switch to your pool game\n4) Use the floating bar to (re)calibrate the 6 pockets"
+            text = "Ready. Grant overlay permission, then press Start."
         }
         root.addView(statusText)
 
-        val overlayPermBtn = Button(this).apply {
+        val overlayButton = Button(this).apply {
             text = "Grant overlay permission"
             setOnClickListener { requestOverlayPermission() }
         }
-        root.addView(overlayPermBtn)
+        root.addView(overlayButton)
 
-        val startBtn = Button(this).apply {
-            text = "Start Aim Assist"
+        val startButton = Button(this).apply {
+            text = "Start AIM assist"
             setOnClickListener { startFlow() }
         }
-        root.addView(startBtn)
+        root.addView(startButton)
 
-        val stopBtn = Button(this).apply {
-            text = "Stop Aim Assist"
-            setOnClickListener { stopService(Intent(this@MainActivity, OverlayService::class.java)) }
+        val stopButton = Button(this).apply {
+            text = "Stop AIM assist"
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, OverlayService::class.java))
+                statusText.text = "Service stopped."
+            }
         }
-        root.addView(stopBtn)
+        root.addView(stopButton)
 
         setContentView(root)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(
+                this, Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -99,10 +113,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun startFlow() {
         if (!Settings.canDrawOverlays(this)) {
-            statusText.text = "Please grant the overlay permission first."
+            statusText.text = "Please grant overlay permission first."
             return
         }
-        val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        projectionLauncher.launch(projectionManager.createScreenCaptureIntent())
+
+        statusText.text = "Opening screen capture permission..."
+
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE)
+                as MediaProjectionManager
+
+        projectionLauncher.launch(manager.createScreenCaptureIntent())
     }
 }
