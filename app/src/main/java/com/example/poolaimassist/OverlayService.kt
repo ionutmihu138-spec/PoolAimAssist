@@ -8,7 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.media.projection.MediaProjection
-import android.media.projection.MediaProjectionManager
+import
+import android.content.pm.ServiceInfo android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
