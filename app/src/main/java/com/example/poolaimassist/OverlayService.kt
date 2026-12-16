@@ -9,7 +9,6 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.media.projection.MediaProjection
 import
-import android.content.pm.ServiceInfo android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -17,7 +16,7 @@ import android.os.IBinder
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
-
+import android.content.pm.ServiceInfo
 /**
  * Foreground service that owns the MediaProjection session, runs the capture ->
  * detect -> compute-guides -> draw loop, and hosts the overlay window.
