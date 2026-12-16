@@ -1,6 +1,7 @@
 
 package com.example.poolaimassist
 
+import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -39,7 +40,11 @@ class OverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int
+    ): Int {
         try {
             val notification = buildNotification()
 
@@ -53,24 +58,31 @@ class OverlayService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
 
-            val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, -1) ?: -1
+            val resultCode =
+                intent?.getIntExtra(EXTRA_RESULT_CODE, -1) ?: -1
 
-            val resultData: Intent? = if (Build.VERSION.SDK_INT >= 33) {
-                intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent?.getParcelableExtra(EXTRA_RESULT_DATA)
-            }
+            val resultData: Intent? =
+                if (Build.VERSION.SDK_INT >= 33) {
+                    intent?.getParcelableExtra(
+                        EXTRA_RESULT_DATA,
+                        Intent::class.java
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent?.getParcelableExtra(EXTRA_RESULT_DATA)
+                }
 
-            if (resultCode != RESULT_OK || resultData == null) {
+            if (resultCode != Activity.RESULT_OK || resultData == null) {
                 stopSelf()
                 return START_NOT_STICKY
             }
 
             val projectionManager =
-                getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                getSystemService(Context.MEDIA_PROJECTION_SERVICE)
+                    as MediaProjectionManager
 
-            mediaProjection = projectionManager.getMediaProjection(resultCode, resultData)
+            mediaProjection =
+                projectionManager.getMediaProjection(resultCode, resultData)
 
             mediaProjection?.registerCallback(
                 object : MediaProjection.Callback() {
@@ -98,7 +110,11 @@ class OverlayService : Service() {
             return START_NOT_STICKY
 
         } catch (e: Exception) {
-            android.util.Log.e("PoolAimAssist", "Service start failed", e)
+            android.util.Log.e(
+                "PoolAimAssist",
+                "Service start failed",
+                e
+            )
             stopSelf()
             return START_NOT_STICKY
         }
@@ -113,34 +129,45 @@ class OverlayService : Service() {
             val objectBalls = balls.filterNot { it.isCueBall }
             val pockets = CalibrationStore.loadPockets(this)
 
-            val guides = if (cue != null && pockets.isNotEmpty()) {
-                TrajectoryCalculator.computeShotGuides(cue, objectBalls, pockets)
-            } else {
-                emptyList()
-            }
+            val guides =
+                if (cue != null && pockets.isNotEmpty()) {
+                    TrajectoryCalculator.computeShotGuides(
+                        cue,
+                        objectBalls,
+                        pockets
+                    )
+                } else {
+                    emptyList()
+                }
 
             overlayView?.setPockets(pockets)
             overlayView?.update(cue, guides)
 
         } catch (e: Exception) {
-            android.util.Log.e("PoolAimAssist", "Frame processing failed", e)
+            android.util.Log.e(
+                "PoolAimAssist",
+                "Frame processing failed",
+                e
+            )
         } finally {
             if (!bitmap.isRecycled) bitmap.recycle()
         }
     }
 
     private fun addOverlayWindow() {
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        windowManager =
+            getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
         val view = OverlayView(this)
         overlayView = view
 
-        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
+        val overlayType =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -159,12 +186,13 @@ class OverlayService : Service() {
     private fun addControlPanel() {
         val wm = windowManager ?: return
 
-        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
+        val overlayType =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -196,12 +224,13 @@ class OverlayService : Service() {
         val wm = windowManager ?: return
         calibrating = true
 
-        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
+        val overlayType =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -224,11 +253,15 @@ class OverlayService : Service() {
 
     private fun stopCalibration() {
         calibrating = false
+
         calibrationOverlay?.let {
             runCatching { windowManager?.removeView(it) }
         }
+
         calibrationOverlay = null
-        overlayView?.setPockets(CalibrationStore.loadPockets(this))
+        overlayView?.setPockets(
+            CalibrationStore.loadPockets(this)
+        )
     }
 
     private fun buildNotification(): Notification {
@@ -238,7 +271,11 @@ class OverlayService : Service() {
                 "Pool Aim Assist",
                 NotificationManager.IMPORTANCE_LOW
             )
-            val nm = getSystemService(NotificationManager::class.java)
+
+            val nm = getSystemService(
+                NotificationManager::class.java
+            )
+
             nm.createNotificationChannel(channel)
         }
 
